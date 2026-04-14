@@ -95,15 +95,34 @@ async function handlePollEmail(step, payload) {
 
       if (!useFallback && existingMailIds.has(mailId)) continue;
 
-      const sender = (item.querySelector('.cmp-account-nick')?.textContent || '').toLowerCase();
-      const subject = (item.querySelector('.mail-subject')?.textContent || '').toLowerCase();
-      const digest = item.querySelector('.mail-digest')?.textContent || '';
+      const sender = readMailRowText(item, [
+        '.cmp-account-nick',
+        '[class*="account"]',
+        '[class*="sender"]',
+        '[class*="from"]',
+      ]);
+      const subject = readMailRowText(item, [
+        '.mail-subject',
+        '[class*="subject"]',
+        '[title]',
+      ]);
+      const digest = readMailRowText(item, [
+        '.mail-digest',
+        '[class*="digest"]',
+        '[class*="summary"]',
+        '[class*="preview"]',
+      ]);
+      const rowText = normalizeMailText(item.textContent || '');
 
-      const senderMatch = senderFilters.some(f => sender.includes(f.toLowerCase()));
-      const subjectMatch = subjectFilters.some(f => subject.includes(f.toLowerCase()));
-
-      if (senderMatch || subjectMatch) {
-        const code = extractVerificationCode(subject + ' ' + digest);
+      if (matchesVerificationMailCandidate({
+        sender,
+        subject,
+        digest,
+        rowText,
+        senderFilters,
+        subjectFilters,
+      })) {
+        const code = extractVerificationCode([subject, digest, rowText].filter(Boolean).join(' '));
         if (code) {
           if (excludedCodeSet.has(code)) {
             log(`步骤 ${step}：跳过排除的验证码：${code}`, 'info');
@@ -183,4 +202,46 @@ function extractVerificationCode(text) {
   if (match6) return match6[1];
 
   return null;
+}
+
+function readMailRowText(root, selectors) {
+  for (const selector of selectors) {
+    const text = normalizeMailText(root.querySelector(selector)?.textContent || root.querySelector(selector)?.getAttribute?.('title') || '');
+    if (text) {
+      return text;
+    }
+  }
+
+  return '';
+}
+
+function normalizeMailText(text) {
+  return String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function matchesVerificationMailCandidate({
+  sender = '',
+  subject = '',
+  digest = '',
+  rowText = '',
+  senderFilters = [],
+  subjectFilters = [],
+} = {}) {
+  const normalizedSender = String(sender).toLowerCase();
+  const normalizedSubject = String(subject).toLowerCase();
+  const normalizedDigest = String(digest).toLowerCase();
+  const normalizedRowText = String(rowText).toLowerCase();
+  const combined = [normalizedSender, normalizedSubject, normalizedDigest, normalizedRowText].filter(Boolean).join(' ');
+
+  const senderMatch = senderFilters.some((filter) => combined.includes(String(filter).toLowerCase()));
+  const subjectMatch = subjectFilters.some((filter) => combined.includes(String(filter).toLowerCase()));
+  if (senderMatch || subjectMatch) {
+    return true;
+  }
+
+  const code = extractVerificationCode(`${subject} ${digest} ${rowText}`);
+  const openAiLikeMarker = /openai|chatgpt|noreply|tm\.openai\.com|simplelogin/i.test(combined);
+  return Boolean(code && openAiLikeMarker);
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "多页面自动化",
-  "version": "7.7",
+  "version": "7.7.1",
   "description": "用于自动执行多步骤 OAuth 注册流程",
   "permissions": [
     "sidePanel",
@@ -71,6 +71,17 @@
         "content/activation-utils.js",
         "content/utils.js",
         "content/duck-mail.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://app.simplelogin.io/*"
+      ],
+      "js": [
+        "content/activation-utils.js",
+        "content/utils.js",
+        "content/simplelogin-mail.js"
       ],
       "run_at": "document_idle"
     }

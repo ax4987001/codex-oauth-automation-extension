@@ -1389,33 +1389,45 @@ function getSelectedEmailGenerator() {
   if (generator === 'cloudflare') {
     return 'cloudflare';
   }
+  if (generator === 'simplelogin') {
+    return 'simplelogin';
+  }
   return 'duck';
 }
 
 function getEmailGeneratorUiCopy() {
   if (getSelectedEmailGenerator() === 'custom') {
     return {
-      buttonLabel: '自定义邮箱',
-      placeholder: '请填写本轮要使用的注册邮箱',
-      successVerb: '使用',
-      label: '自定义邮箱',
+      buttonLabel: 'Custom',
+      placeholder: 'Fill in the registration email manually',
+      successVerb: 'use',
+      label: 'Custom email',
     };
   }
 
   if (getSelectedEmailGenerator() === 'cloudflare') {
     return {
-      buttonLabel: '生成',
-      placeholder: '点击生成 Cloudflare 邮箱，或手动粘贴邮箱',
-      successVerb: '生成',
-      label: 'Cloudflare 邮箱',
+      buttonLabel: 'Generate',
+      placeholder: 'Generate a Cloudflare email or paste one manually',
+      successVerb: 'generate',
+      label: 'Cloudflare email',
+    };
+  }
+
+  if (getSelectedEmailGenerator() === 'simplelogin') {
+    return {
+      buttonLabel: 'Fetch',
+      placeholder: 'Fetch a SimpleLogin email or paste one manually',
+      successVerb: 'fetch',
+      label: 'SimpleLogin email',
     };
   }
 
   return {
-    buttonLabel: '获取',
-    placeholder: '点击获取 DuckDuckGo 邮箱，或手动粘贴邮箱',
-    successVerb: '获取',
-    label: 'Duck 邮箱',
+    buttonLabel: 'Fetch',
+    placeholder: 'Fetch a DuckDuckGo email or paste one manually',
+    successVerb: 'fetch',
+    label: 'Duck email',
   };
 }
 
@@ -1693,7 +1705,8 @@ function updateMailProviderUI() {
   const hotmailServiceMode = getSelectedHotmailServiceMode();
   rowInbucketHost.style.display = useInbucket ? '' : 'none';
   rowInbucketMailbox.style.display = useInbucket ? '' : 'none';
-  const useCloudflare = selectEmailGenerator.value === 'cloudflare';
+  const selectedGenerator = getSelectedEmailGenerator();
+  const useCloudflare = selectedGenerator === 'cloudflare';
   const showCloudflareDomain = useEmailGenerator && useCloudflare;
   if (rowEmailGenerator) {
     rowEmailGenerator.style.display = useEmailGenerator ? '' : 'none';

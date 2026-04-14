@@ -23,6 +23,7 @@ const {
 
 const LOG_PREFIX = '[MultiPage:bg]';
 const DUCK_AUTOFILL_URL = 'https://duckduckgo.com/email/settings/autofill';
+const SIMPLELOGIN_APP_URL = 'https://app.simplelogin.io/dashboard/';
 const HOTMAIL_PROVIDER = 'hotmail-api';
 const HOTMAIL_MAILBOXES = ['INBOX', 'Junk'];
 const STOP_ERROR_MESSAGE = '流程已被用户停止。';
@@ -216,6 +217,9 @@ function normalizeEmailGenerator(value = '') {
   }
   if (normalized === 'cloudflare') {
     return 'cloudflare';
+  }
+  if (normalized === 'simplelogin') {
+    return 'simplelogin';
   }
   return 'duck';
 }
@@ -1400,6 +1404,8 @@ function matchesSourceUrlFamily(source, candidateUrl, referenceUrl) {
       return isSignupPageHost(candidate.hostname);
     case 'duck-mail':
       return candidate.hostname === 'duckduckgo.com' && candidate.pathname.startsWith('/email/');
+    case 'simplelogin-mail':
+      return candidate.hostname === 'app.simplelogin.io';
     case 'qq-mail':
       return candidate.hostname === 'mail.qq.com' || candidate.hostname === 'wx.mail.qq.com';
     case 'mail-163':
@@ -2110,6 +2116,7 @@ function getSourceLabel(source) {
     'mail-2925': '2925 邮箱',
     'inbucket-mail': 'Inbucket 邮箱',
     'duck-mail': 'Duck 邮箱',
+    'simplelogin-mail': 'SimpleLogin email',
     'hotmail-api': 'Hotmail（远程/本地）',
   };
   return labels[source] || source || '未知来源';
@@ -3382,9 +3389,15 @@ async function executeStepAndWait(step, delayAfter = 2000) {
 
 function getEmailGeneratorLabel(generator) {
   if (generator === 'custom') {
-    return '自定义邮箱';
+    return 'Custom email';
   }
-  return generator === 'cloudflare' ? 'Cloudflare 邮箱' : 'Duck 邮箱';
+  if (generator === 'cloudflare') {
+    return 'Cloudflare email';
+  }
+  if (generator === 'simplelogin') {
+    return 'SimpleLogin email';
+  }
+  return 'Duck email';
 }
 
 function generateCloudflareAliasLocalPart() {
@@ -3449,16 +3462,66 @@ async function fetchDuckEmail(options = {}) {
   return result.email;
 }
 
+async function fetchSimpleLoginEmail(options = {}) {
+  throwIfStopped();
+  const { generateNew = true } = options;
+
+  await addLog(`SimpleLogin mail: opening dashboard (${generateNew ? 'generate new alias' : 'read current alias'})...`);
+  await reuseOrCreateTab('simplelogin-mail', SIMPLELOGIN_APP_URL);
+
+  let result;
+  try {
+    result = await sendToContentScript('simplelogin-mail', {
+      type: 'FETCH_SIMPLELOGIN_EMAIL',
+      source: 'background',
+      payload: { generateNew },
+    });
+  } catch (err) {
+    if (!shouldRecoverSimpleLoginReadAfterTransportError(err, { generateNew })) {
+      throw err;
+    }
+
+    await addLog('SimpleLogin mail: page reloaded during alias creation, retrying by reading the current alias...', 'info');
+    result = await sendToContentScriptResilient('simplelogin-mail', {
+      type: 'FETCH_SIMPLELOGIN_EMAIL',
+      source: 'background',
+      payload: { generateNew: false },
+    }, {
+      timeoutMs: 20000,
+      retryDelayMs: 500,
+      logMessage: 'SimpleLogin mail: reconnecting after page refresh...',
+    });
+  }
+
+  if (result?.error) {
+    throw new Error(result.error);
+  }
+  if (!result?.email) {
+    throw new Error('SimpleLogin email was not returned.');
+  }
+
+  await setEmailState(result.email);
+  await addLog(`SimpleLogin mail: ${result.generated ? 'generated' : 'read'} ${result.email}`, 'ok');
+  return result.email;
+}
+
 async function fetchGeneratedEmail(state, options = {}) {
   const currentState = state || await getState();
   const generator = normalizeEmailGenerator(options.generator ?? currentState.emailGenerator);
   if (generator === 'custom') {
-    throw new Error('当前邮箱生成方式为自定义邮箱，请直接填写注册邮箱。');
+    throw new Error('Custom email is selected. Please fill in the registration email directly.');
   }
   if (generator === 'cloudflare') {
     return fetchCloudflareEmail(currentState, options);
   }
+  if (generator === 'simplelogin') {
+    return fetchSimpleLoginEmail(options);
+  }
   return fetchDuckEmail(options);
+}
+
+function shouldRecoverSimpleLoginReadAfterTransportError(error, options = {}) {
+  return Boolean(options.generateNew) && isRetryableContentScriptTransportError(error);
 }
 
 // ============================================================

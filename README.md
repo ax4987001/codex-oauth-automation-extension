@@ -2,6 +2,14 @@
 
 一个用于批量跑通 ChatGPT OAuth 注册/登录流程的 Chrome 扩展。
 
+
+## v7.7.1 Update
+
+- add `SimpleLogin` as a built-in email generator
+- create aliases directly from `app.simplelogin.io`
+- recover alias reads after SimpleLogin page refreshes during generation
+- improve QQ mail matching for forwarded OpenAI / ChatGPT verification emails
+
 当前版本基于侧边栏控制，支持单步执行、整套自动执行、停止当前流程、保存常用配置，以及通过 DuckDuckGo / QQ / 163 / Inbucket / Hotmail 协助获取验证码。
 
 ## 插件效果
